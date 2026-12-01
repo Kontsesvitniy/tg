@@ -39,11 +39,12 @@
   .title{display:flex;justify-content:space-between;align-items:baseline;font-weight:600;margin-bottom:6px}
   .sum{font-size:20px;color:var(--accent);font-variant-numeric:tabular-nums}
   .list{list-style:none}
-  .list li{display:flex;justify-content:space-between;align-items:center;padding:8px 0;
+  .list li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;
            border-bottom:1px solid color-mix(in srgb,var(--hint) 20%,transparent)}
   .list li:last-child{border-bottom:0}
   .v{font-weight:600;font-variant-numeric:tabular-nums}
-  .t{color:var(--hint);font-variant-numeric:tabular-nums}
+  .t{color:var(--hint);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .who{display:block;color:var(--hint);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60vw}
   .empty{color:var(--hint);justify-content:center!important}
   .tabs{display:flex;background:var(--sec);border-radius:10px;padding:3px;margin-bottom:8px}
   .tabs button{flex:1;padding:7px;background:transparent;color:var(--text)}
@@ -78,14 +79,21 @@
   <div class="hint" id="status"></div>
 </div>
 
+<div class="card" style="padding:6px">
+  <div class="tabs" id="scopeTabs" style="margin:0">
+    <button data-scope="all" class="active">👥 Все</button>
+    <button data-scope="mine">👤 Мои</button>
+  </div>
+</div>
+
 <div class="card">
-  <div class="title"><span>Сегодня <small id="todayCount"></small></span><span class="sum" id="todaySum">0</span></div>
+  <div class="title"><span id="todayTitle">Сегодня</span><span class="sum" id="todaySum">0</span></div>
   <ul class="list" id="todayList"></ul>
 </div>
 
 <div class="card">
   <div class="title"><span>История (3 месяца)</span></div>
-  <div class="tabs">
+  <div class="tabs" id="modeTabs">
     <button data-mode="week" class="active">По неделям</button>
     <button data-mode="month">По месяцам</button>
   </div>
@@ -95,11 +103,10 @@
 <script>
 /* ===== Настройки GitHub (тестовые, токен публичен) ===== */
 const GH = {
-  owner: 'Kontsesvitniy',     // логин на GitHub
-  repo: 'tg',       // имя репозитория
+  owner: 'Kontsesvitniy',
+  repo: 'tg',
   branch: 'main',
-  path: 'data.txt',        // файл рядом с index.html
-  // токен разбит на части, чтобы GitHub не заблокировал push и не отозвал его автоматически
+  path: 'data.txt',
   token: 'github_pat_' + '11CWVHZHI0NcS6NvapXbdg_n7DDYEor0Q' + 'YMXdzdrVjlmBmJU6nldZ8peiJ2BxeL8MqO43SBML5g7HJYc50'
 };
 
@@ -111,41 +118,84 @@ if (tg) {
   try { tg.setHeaderColor('secondary_bg_color'); tg.setBackgroundColor('secondary_bg_color'); } catch (e) {}
 }
 const user = tg?.initDataUnsafe?.user;
+const myUid = user ? String(user.id) : '';
 
-/* ===== Время: Москва = UTC+3 (без перехода на летнее время) ===== */
+/* ===== Время: Москва = UTC+3 ===== */
 const MSK = 3 * 3600 * 1000;
 const pad = n => String(n).padStart(2, '0');
 const WD = ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
 const MONTHS = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
 
-const mskDate = ts => new Date(ts + MSK);   // читать через getUTC*
+const mskDate = ts => new Date(ts + MSK);
 const keyOf = d => `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`;
 const dayKey = ts => keyOf(mskDate(ts));
 const timeStr = (ts, sec) => { const d = mskDate(ts); return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}` + (sec ? `:${pad(d.getUTCSeconds())}` : ''); };
 const keyToDate = k => { const [y,m,d] = k.split('-').map(Number); return new Date(Date.UTC(y, m-1, d)); };
 const fmtDM = d => `${pad(d.getUTCDate())}.${pad(d.getUTCMonth()+1)}`;
 
-function cutoffKey() {           // дата ровно 3 месяца назад
+function cutoffKey() {
   const d = mskDate(Date.now());
   return keyOf(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 3, d.getUTCDate())));
 }
-function weekStartKey(k) {       // понедельник недели
+function weekStartKey(k) {
   const d = keyToDate(k);
   d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7);
   return keyOf(d);
 }
 
 const fmt = n => (Math.round(n * 100) / 100).toLocaleString('ru-RU');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ===== Автор ===== */
+const who = () => user
+  ? [user.id, user.first_name, user.username && '@' + user.username].filter(Boolean).join(' ').replace(/[|\r\n]/g, ' ')
+  : 'unknown';
+const nameOf = w => w.replace(/^\d+\s*/, '') || 'unknown';
+const uidOf = w => (w.match(/^(\d+)/) || [])[1] || '';
 
 /* ===== Хранилище ===== */
-const LS_KEY = 'entries_v1';
-let entries = (() => { try { return JSON.parse(localStorage.getItem(LS_KEY)) || []; } catch { return []; } })();
+const LS_KEY = 'entries_v1';      // свои записи (очередь отправки)
+const LS_REMOTE = 'remote_v1';    // кеш общего файла
+const load = k => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch { return []; } };
+let entries = load(LS_KEY);
+let remote = load(LS_REMOTE);
 const save = () => localStorage.setItem(LS_KEY, JSON.stringify(entries));
+const saveRemote = () => { try { localStorage.setItem(LS_REMOTE, JSON.stringify(remote)); } catch {} };
 
 function prune() {
   const c = cutoffKey();
   entries = entries.filter(e => dayKey(e.ts) >= c);
-  save();
+  remote = remote.filter(e => dayKey(e.ts) >= c);
+  save(); saveRemote();
+}
+
+/* ===== Разбор data.txt ===== */
+const LINE_RE = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2}) \| (.+?) \| (.*) \| id:(\w+)\s*$/;
+function parseFile(text) {
+  return text.split('\n').map(l => l.match(LINE_RE)).filter(Boolean).map(m => {
+    const w = m[8].trim();
+    return {
+      id: m[9],
+      ts: Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) - MSK,
+      v: Number(m[7]),
+      name: nameOf(w),
+      uid: uidOf(w)
+    };
+  }).filter(e => isFinite(e.v));
+}
+
+/* ===== Общий список: файл + свои неотправленные ===== */
+let scope = 'all';
+function allEntries() {
+  const map = new Map(remote.map(e => [e.id, e]));
+  const me = who();
+  entries.forEach(e => {
+    if (!map.has(e.id)) map.set(e.id, { id: e.id, ts: e.ts, v: e.v, name: nameOf(me), uid: myUid, pending: !e.synced });
+  });
+  const c = cutoffKey();
+  let list = [...map.values()].filter(e => dayKey(e.ts) >= c);
+  if (scope === 'mine') list = list.filter(e => e.uid === myUid);
+  return list;
 }
 
 /* ===== UI ===== */
@@ -154,19 +204,23 @@ const input = $('val');
 let mode = 'week';
 let lastDay = dayKey(Date.now());
 
-function renderToday() {
+function renderToday(all) {
   const k = dayKey(Date.now());
-  const list = entries.filter(e => dayKey(e.ts) === k).sort((a, b) => b.ts - a.ts);
+  const list = all.filter(e => dayKey(e.ts) === k).sort((a, b) => b.ts - a.ts);
   $('todayList').innerHTML = list.length
-    ? list.map(e => `<li><span class="v">${fmt(e.v)}</span><span class="t">${e.synced ? '' : '⏳ '}${timeStr(e.ts)}</span></li>`).join('')
+    ? list.map(e => `<li>
+        <span><span class="v">${fmt(e.v)}</span>
+          <span class="who">${esc(e.name)}${myUid && e.uid === myUid ? ' · вы' : ''}</span></span>
+        <span class="t">${e.pending ? '⏳ ' : ''}${timeStr(e.ts)}</span></li>`).join('')
     : '<li class="empty">Пока нет значений</li>';
   $('todaySum').textContent = fmt(list.reduce((s, e) => s + e.v, 0));
-  $('todayCount').textContent = list.length ? `(${list.length})` : '';
+  const people = new Set(list.map(e => e.uid || e.name)).size;
+  $('todayTitle').innerHTML = `Сегодня · ${scope === 'all' ? 'все' : 'мои'} <small>${list.length ? `(${list.length}${scope === 'all' ? `, людей: ${people}` : ''})` : ''}</small>`;
 }
 
-function renderHistory() {
+function renderHistory(all) {
   const days = {};
-  entries.forEach(e => {
+  all.forEach(e => {
     const k = dayKey(e.ts);
     days[k] ??= { sum: 0, n: 0 };
     days[k].sum += e.v; days[k].n++;
@@ -199,14 +253,14 @@ function renderHistory() {
   }).join('');
 }
 
-function renderAll() { renderToday(); renderHistory(); }
+function renderAll() { const all = allEntries(); renderToday(all); renderHistory(all); }
 
 function tick() {
   const now = Date.now(), d = mskDate(now);
   $('clock').textContent = timeStr(now, true);
   $('date').textContent = `${WD[d.getUTCDay()]}, ${fmtDM(d)}.${d.getUTCFullYear()} · МСК`;
   const k = dayKey(now);
-  if (k !== lastDay) { lastDay = k; prune(); renderAll(); }  // наступила полночь
+  if (k !== lastDay) { lastDay = k; prune(); renderAll(); }
 }
 
 const setStatus = t => $('status').textContent = t;
@@ -231,13 +285,18 @@ function add() {
 
 $('send').addEventListener('click', add);
 input.addEventListener('keydown', e => { if (e.key === 'Enter') add(); });
-document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
-  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('active', x === b));
-  mode = b.dataset.mode;
-  renderHistory();
-}));
 
-/* ===== GitHub: дописывание в txt ===== */
+function bindTabs(id, attr, set) {
+  document.querySelectorAll(`#${id} button`).forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll(`#${id} button`).forEach(x => x.classList.toggle('active', x === b));
+    set(b.dataset[attr]);
+    renderAll();
+  }));
+}
+bindTabs('modeTabs', 'mode', v => mode = v);
+bindTabs('scopeTabs', 'scope', v => scope = v);
+
+/* ===== GitHub ===== */
 function b64encode(str) {
   const bytes = new TextEncoder().encode(str);
   let bin = '';
@@ -249,47 +308,74 @@ function b64decode(b64) {
   return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
 }
 
-const who = () => user ? [user.id, user.first_name, user.username && '@' + user.username].filter(Boolean).join(' ') : 'unknown';
 const fileLine = e => `${dayKey(e.ts)} ${timeStr(e.ts, true)} | ${e.v} | ${who()} | id:${e.id}`;
 const API = `https://api.github.com/repos/${GH.owner}/${GH.repo}/contents/${GH.path.split('/').map(encodeURIComponent).join('/')}`;
+const HEADERS = { Authorization: 'Bearer ' + GH.token, Accept: 'application/vnd.github+json' };
+
+async function getFile() {
+  const r = await fetch(`${API}?ref=${GH.branch}`, { headers: HEADERS, cache: 'no-store' });
+  if (r.status === 404) return { text: '', sha: undefined };
+  if (!r.ok) throw new Error('GET ' + r.status);
+  const j = await r.json();
+  return { text: b64decode(j.content), sha: j.sha };
+}
 
 async function pushToGitHub(list) {
-  const headers = { Authorization: 'Bearer ' + GH.token, Accept: 'application/vnd.github+json' };
   for (let attempt = 0; attempt < 3; attempt++) {
-    let text = '', sha;
-    const r = await fetch(`${API}?ref=${GH.branch}`, { headers, cache: 'no-store' });
-    if (r.ok) { const j = await r.json(); text = b64decode(j.content); sha = j.sha; }
-    else if (r.status !== 404) throw new Error('GET ' + r.status);
-
+    const { text, sha } = await getFile();
     const c = cutoffKey();
     const lines = text.split('\n').filter(l => l.trim() && (!/^\d{4}-\d{2}-\d{2}/.test(l) || l.slice(0, 10) >= c));
     const have = new Set(lines.map(l => (l.match(/id:(\w+)/) || [])[1]).filter(Boolean));
     list.forEach(e => { if (!have.has(e.id)) lines.push(fileLine(e)); });
     lines.sort();
+    const newText = lines.join('\n') + '\n';
 
-    const body = { message: `+${list.length} от ${who()}`, content: b64encode(lines.join('\n') + '\n'), branch: GH.branch };
+    const body = { message: `+${list.length} от ${who()}`, content: b64encode(newText), branch: GH.branch };
     if (sha) body.sha = sha;
-    const p = await fetch(API, { method: 'PUT', headers, body: JSON.stringify(body) });
-    if (p.ok) return;
-    if (p.status === 409 || p.status === 422) continue;  // файл успел измениться — пробуем ещё раз
+    const p = await fetch(API, { method: 'PUT', headers: HEADERS, body: JSON.stringify(body) });
+    if (p.ok) return newText;
+    if (p.status === 409 || p.status === 422) continue;
     throw new Error('PUT ' + p.status);
   }
   throw new Error('конфликт версий файла');
+}
+
+let lastUpdate = 0;
+function statusIdle() {
+  const pending = entries.filter(e => !e.synced).length;
+  if (pending) return;
+  setStatus(lastUpdate ? `☁️ Всё сохранено · обновлено в ${timeStr(lastUpdate)}` : '☁️ Всё сохранено');
+}
+
+async function loadRemote() {
+  try {
+    const { text } = await getFile();
+    remote = parseFile(text);
+    saveRemote();
+    lastUpdate = Date.now();
+    renderAll();
+    statusIdle();
+  } catch (err) {
+    if (!entries.some(e => !e.synced)) setStatus('⚠️ Не удалось загрузить общие данные (' + err.message + ')');
+  }
 }
 
 let syncing = false, again = false;
 async function sync() {
   if (syncing) { again = true; return; }
   const pending = entries.filter(e => !e.synced);
-  if (!pending.length) { setStatus('☁️ Всё сохранено в GitHub'); return; }
+  if (!pending.length) return;
   syncing = true;
   setStatus('⏳ Отправка в GitHub…');
   try {
-    await pushToGitHub(pending);
+    const text = await pushToGitHub(pending);
     const ids = new Set(pending.map(e => e.id));
     entries.forEach(e => { if (ids.has(e.id)) e.synced = true; });
     save();
-    setStatus('☁️ Всё сохранено в GitHub');
+    remote = parseFile(text);       // сразу получили свежий общий файл
+    saveRemote();
+    lastUpdate = Date.now();
+    statusIdle();
   } catch (err) {
     setStatus('⚠️ Не отправлено (' + err.message + '), повтор через минуту');
   } finally {
@@ -299,14 +385,20 @@ async function sync() {
   }
 }
 
+async function refresh() {
+  await sync();
+  await loadRemote();
+}
+
 /* ===== Старт ===== */
 prune();
 renderAll();
 tick();
 setInterval(tick, 1000);
-setInterval(sync, 60000);
-window.addEventListener('online', sync);
-sync();
+setInterval(refresh, 60000);
+window.addEventListener('online', refresh);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+refresh();
 </script>
 </body>
 </html>
