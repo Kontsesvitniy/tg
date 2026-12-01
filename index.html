@@ -1,12 +1,13 @@
-
 <!doctype html>
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
+
   <meta
     name="viewport"
     content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
   >
+
   <title>Учёт значений</title>
 
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -159,593 +160,712 @@
 </head>
 
 <body>
-<main>
-  <h1>Учёт значений</h1>
+  <main>
+    <h1>Учёт значений</h1>
 
-  <section class="card">
-    <h2>Сегодня, по Москве</h2>
-    <div class="sum" id="todaySum">0</div>
-    <div id="todayList"></div>
-  </section>
+    <section class="card">
+      <h2>Сегодня, по Москве</h2>
+      <div class="sum" id="todaySum">0</div>
+      <div id="todayList"></div>
+    </section>
 
-  <section class="card">
-    <form id="addForm">
-      <input
-        id="valueInput"
-        type="text"
-        inputmode="decimal"
-        autocomplete="off"
-        placeholder="Введите число"
-        required
-      >
-      <button id="submitButton" type="submit">Отправить</button>
-    </form>
-    <div class="status" id="syncStatus">Данные сохраняются на этом устройстве.</div>
-  </section>
+    <section class="card">
+      <form id="addForm">
+        <input
+          id="valueInput"
+          type="text"
+          inputmode="decimal"
+          autocomplete="off"
+          placeholder="Введите число"
+          required
+        >
 
-  <section class="card">
-    <h2>История</h2>
+        <button id="submitButton" type="submit">
+          Отправить
+        </button>
+      </form>
 
-    <div class="tabs">
-      <button type="button" class="active" data-view="days">Дни</button>
-      <button type="button" data-view="weeks">Недели</button>
-      <button type="button" data-view="months">Месяцы</button>
-    </div>
+      <div class="status" id="syncStatus">
+        Данные сохраняются на этом устройстве.
+      </div>
+    </section>
 
-    <div id="historyList"></div>
-  </section>
+    <section class="card">
+      <h2>История</h2>
 
-  <section class="card">
-    <h2 class="manual-title">Добавить за прошедшую дату</h2>
-    <p class="caption">
-      Значение войдёт в сумму выбранных суток.
-    </p>
+      <div class="tabs">
+        <button
+          type="button"
+          class="active"
+          data-view="days"
+        >
+          Дни
+        </button>
 
-    <form id="manualForm">
-      <input
-        id="manualValue"
-        type="text"
-        inputmode="decimal"
-        autocomplete="off"
-        placeholder="Число"
-        required
-      >
-      <input
-        id="manualDate"
-        type="date"
-        required
-      >
-      <button type="submit">Добавить в историю</button>
-    </form>
-  </section>
-</main>
+        <button
+          type="button"
+          data-view="weeks"
+        >
+          Недели
+        </button>
 
-<script>
-  // ==================== НАСТРОЙКИ GITHUB ====================
-  // Пример: GITHUB_OWNER = "Kontsesvitniy"
-  const GITHUB_OWNER = "ВАШ_ЛОГИН";
-  const GITHUB_REPO = "tg";
-  const GITHUB_BRANCH = "main";
-  const GITHUB_FILE = "data.txt";
+        <button
+          type="button"
+          data-view="months"
+        >
+          Месяцы
+        </button>
+      </div>
 
-  // Только для тестового репозитория!
-  // Fine-grained PAT с доступом Contents: Read and write.
-  const GITHUB_TOKEN = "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";
-  // ==========================================================
+      <div id="historyList"></div>
+    </section>
 
-  const STORAGE_KEY = "tg-number-tracker-v1";
-  const RETENTION_DAYS = 93;
-  const DAY_MS = 24 * 60 * 60 * 1000;
+    <section class="card">
+      <h2 class="manual-title">Добавить за прошедшую дату</h2>
 
-  const tg = window.Telegram?.WebApp;
+      <p class="caption">
+        Значение войдёт в сумму выбранных суток.
+      </p>
 
-  if (tg) {
-    tg.ready();
-    tg.expand();
-    document.documentElement.style.colorScheme = tg.colorScheme || "light";
-  }
+      <form id="manualForm">
+        <input
+          id="manualValue"
+          type="text"
+          inputmode="decimal"
+          autocomplete="off"
+          placeholder="Число"
+          required
+        >
 
-  const valueInput = document.getElementById("valueInput");
-  const addForm = document.getElementById("addForm");
-  const submitButton = document.getElementById("submitButton");
-  const todaySumElement = document.getElementById("todaySum");
-  const todayList = document.getElementById("todayList");
-  const historyList = document.getElementById("historyList");
-  const syncStatus = document.getElementById("syncStatus");
-  const manualForm = document.getElementById("manualForm");
-  const manualValue = document.getElementById("manualValue");
-  const manualDate = document.getElementById("manualDate");
+        <input
+          id="manualDate"
+          type="date"
+          required
+        >
 
-  let currentHistoryView = "days";
-  let entries = loadEntries();
+        <button id="manualSubmitButton" type="submit">
+          Добавить в историю
+        </button>
+      </form>
+    </section>
+  </main>
 
-  function loadEntries() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+  <script>
+    // ==================== НАСТРОЙКИ GITHUB ====================
 
-      if (!Array.isArray(saved)) {
+    // Вместо ВАШ_ЛОГИН укажите логин GitHub, например "ivanpetrov".
+    const GITHUB_OWNER = "Kontsesvitniy";
+
+    // Точное название репозитория.
+    const GITHUB_REPO = "tgr";
+
+    // Название основной ветки: обычно main.
+    const GITHUB_BRANCH = "main";
+
+    // Файл в корне репозитория.
+    const GITHUB_FILE = "data.txt";
+
+    // Fine-grained GitHub token с разрешением Contents: Read and write.
+    // Пример формата: "github_pat_..."
+    const GITHUB_TOKEN = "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";
+
+    // ==========================================================
+
+    const STORAGE_KEY = "tg-number-tracker-v1";
+    const RETENTION_DAYS = 93;
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const MOSCOW_OFFSET_MS = 3 * 60 * 60 * 1000;
+
+    const tg = window.Telegram?.WebApp;
+
+    if (tg) {
+      tg.ready();
+      tg.expand();
+
+      document.documentElement.style.colorScheme =
+        tg.colorScheme || "light";
+    }
+
+    const valueInput = document.getElementById("valueInput");
+    const addForm = document.getElementById("addForm");
+    const submitButton = document.getElementById("submitButton");
+
+    const todaySumElement = document.getElementById("todaySum");
+    const todayList = document.getElementById("todayList");
+    const historyList = document.getElementById("historyList");
+    const syncStatus = document.getElementById("syncStatus");
+
+    const manualForm = document.getElementById("manualForm");
+    const manualValue = document.getElementById("manualValue");
+    const manualDate = document.getElementById("manualDate");
+    const manualSubmitButton =
+      document.getElementById("manualSubmitButton");
+
+    let currentHistoryView = "days";
+    let entries = loadEntries();
+
+    function loadEntries() {
+      try {
+        const saved = JSON.parse(
+          localStorage.getItem(STORAGE_KEY) || "[]"
+        );
+
+        if (!Array.isArray(saved)) {
+          return [];
+        }
+
+        return saved.filter(entry =>
+          entry &&
+          typeof entry.id === "string" &&
+          Number.isFinite(entry.value) &&
+          Number.isFinite(entry.ts) &&
+          /^\d{4}-\d{2}-\d{2}$/.test(entry.day)
+        );
+      } catch (error) {
+        console.error("Ошибка чтения localStorage:", error);
         return [];
       }
-
-      return saved.filter(entry =>
-        entry &&
-        typeof entry.id === "string" &&
-        Number.isFinite(entry.value) &&
-        Number.isFinite(entry.ts) &&
-        /^\d{4}-\d{2}-\d{2}$/.test(entry.day)
-      );
-    } catch {
-      return [];
-    }
-  }
-
-  function moscowDay(timestamp) {
-    // Москва постоянно находится в UTC+3.
-    return new Date(timestamp + 3 * 60 * 60 * 1000)
-      .toISOString()
-      .slice(0, 10);
-  }
-
-  function moscowTime(timestamp) {
-    return new Intl.DateTimeFormat("ru-RU", {
-      timeZone: "Europe/Moscow",
-      hour: "2-digit",
-      minute: "2-digit"
-    }).format(timestamp);
-  }
-
-  function formatNumber(value) {
-    return new Intl.NumberFormat("ru-RU", {
-      maximumFractionDigits: 6
-    }).format(value);
-  }
-
-  function parseNumber(rawValue) {
-    const normalized = rawValue.trim().replace(/\s/g, "").replace(",", ".");
-    const value = Number(normalized);
-    return normalized !== "" && Number.isFinite(value) ? value : null;
-  }
-
-  function makeId() {
-    if (window.crypto?.randomUUID) {
-      return window.crypto.randomUUID();
     }
 
-    return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-  }
-
-  function dayToUtcDate(day) {
-    return new Date(`${day}T00:00:00Z`);
-  }
-
-  function formatDay(day) {
-    return new Intl.DateTimeFormat("ru-RU", {
-      timeZone: "UTC",
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric"
-    }).format(dayToUtcDate(day));
-  }
-
-  function formatShortDay(day) {
-    return new Intl.DateTimeFormat("ru-RU", {
-      timeZone: "UTC",
-      day: "2-digit",
-      month: "2-digit"
-    }).format(dayToUtcDate(day));
-  }
-
-  function pruneOldEntries() {
-    const cutoff = moscowDay(Date.now() - RETENTION_DAYS * DAY_MS);
-    entries = entries.filter(entry => entry.day >= cutoff);
-  }
-
-  function saveEntries() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
-  }
-
-  function sumByDay() {
-    const result = {};
-    for (const entry of entries) {
-      if (!result[entry.day]) {
-        result[entry.day] = { sum: 0, count: 0 };
-      }
-
-      result[entry.day].sum += entry.value;
-      result[entry.day].count += 1;
-    }
-
-    return result;
-  }
-
-  function renderToday() {
-    const today = moscowDay(Date.now());
-
-    const todayEntries = entries
-      .filter(entry => entry.day === today)
-      .sort((a, b) => a.ts - b.ts);
-
-    const sum = todayEntries.reduce((total, entry) => total + entry.value, 0);
-    todaySumElement.textContent = formatNumber(sum);
-
-    if (todayEntries.length === 0) {
-      todayList.innerHTML = '<div class="empty">Сегодня записей пока нет.</div>';
-      return;
-    }
-
-    todayList.innerHTML = todayEntries.map(entry => `
-      <div class="entry">
-        <span class="entry-value">${formatNumber(entry.value)}</span>
-        <span class="entry-time">
-          ${entry.manual ? "вручную" : moscowTime(entry.ts)}
-        </span>
-      </div>
-    `).join("");
-  }
-
-  function getWeeks(daily) {
-    const weeks = {};
-
-    for (const [day, data] of Object.entries(daily)) {
-      const monday = dayToUtcDate(day);
-      const weekday = monday.getUTCDay();
-      const daysFromMonday = (weekday + 6) % 7;
-
-      monday.setUTCDate(monday.getUTCDate() - daysFromMonday);
-
-      const key = monday.toISOString().slice(0, 10);
-      const sunday = new Date(monday);
-      sunday.setUTCDate(sunday.getUTCDate() + 6);
-
-      if (!weeks[key]) {
-        weeks[key] = {
-          sum: 0,
-          count: 0,
-          label: `${formatShortDay(key)} — ${formatShortDay(
-            sunday.toISOString().slice(0, 10)
-          )}`
-        };
-      }
-
-      weeks[key].sum += data.sum;
-      weeks[key].count += data.count;
-    }
-
-    return weeks;
-  }
-
-  function getMonths(daily) {
-    const months = {};
-
-    for (const [day, data] of Object.entries(daily)) {
-      const key = day.slice(0, 7);
-
-      if (!months[key]) {
-        const date = new Date(`${key}-01T00:00:00Z`);
-
-        months[key] = {
-          sum: 0,
-          count: 0,
-          label: new Intl.DateTimeFormat("ru-RU", {
-            timeZone: "UTC",
-            month: "long",
-            year: "numeric"
-          }).format(date)
-        };
-      }
-
-      months[key].sum += data.sum;
-      months[key].count += data.count;
-    }
-
-    return months;
-  }
-
-  function renderHistory() {
-    const daily = sumByDay();
-    let groups;
-
-    if (currentHistoryView === "weeks") {
-      groups = getWeeks(daily);
-    } else if (currentHistoryView === "months") {
-      groups = getMonths(daily);
-    } else {
-      groups = Object.fromEntries(
-        Object.entries(daily).map(([day, data]) => [
-          day,
-          { ...data, label: formatDay(day) }
-        ])
+    function saveEntries() {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify(entries)
       );
     }
 
-    const keys = Object.keys(groups).sort().reverse();
-
-    if (keys.length === 0) {
-      historyList.innerHTML = '<div class="empty">История пока пуста.</div>';
-      return;
+    function moscowDay(timestamp) {
+      // Москва постоянно находится в UTC+3.
+      return new Date(timestamp + MOSCOW_OFFSET_MS)
+        .toISOString()
+        .slice(0, 10);
     }
 
-    historyList.innerHTML = keys.map(key => {
-      const item = groups[key];
-
-      return `
-        <div class="history-row">
-          <div>
-            <div>${item.label}</div>
-            <div class="history-label">Записей: ${item.count}</div>
-          </div>
-          <div class="history-sum">${formatNumber(item.sum)}</div>
-        </div>
-      `;
-    }).join("");
-  }
-
-  function render() {
-    renderToday();
-    renderHistory();
-  }
-
-  function bytesToBase64(text) {
-    const bytes = new TextEncoder().encode(text);
-    let binary = "";
-
-    for (const byte of bytes) {
-      binary += String.fromCharCode(byte);
-    }
-
-    return btoa(binary);
-  }
-
-  function githubConfigured() {
-    return (
-      GITHUB_OWNER &&
-      GITHUB_REPO &&
-      GITHUB_TOKEN &&
-      !GITHUB_OWNER.startsWith("ВАШ_") &&
-      !GITHUB_REPO.startsWith("ВАШ_") &&
-      !GITHUB_TOKEN.startsWith("ВАШ_")
-    );
-  }
-
-function base64ToText(base64) {
-  const binary = atob(base64.replace(/\n/g, ""));
-  const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
-
-  return new TextDecoder().decode(bytes);
-}
-
-async function syncToGithub(entry) {
-  if (!githubConfigured()) {
-    syncStatus.textContent =
-      "Сохранено локально. Для записи data.txt заполните настройки GitHub.";
-
-    return;
-  }
-
-  syncStatus.textContent = "Добавление записи в GitHub…";
-
-  const apiUrl =
-    `https://api.github.com/repos/${encodeURIComponent(GITHUB_OWNER)}` +
-    `/${encodeURIComponent(GITHUB_REPO)}` +
-    `/contents/${encodeURIComponent(GITHUB_FILE)}`;
-
-  const headers = {
-    "Accept": "application/vnd.github+json",
-    "Authorization": `Bearer ${GITHUB_TOKEN}`,
-    "X-GitHub-Api-Version": "2022-11-28"
-  };
-
-  try {
-    let sha;
-    let existingText = "";
-
-    // Получаем текущий файл и его sha.
-    const currentFileResponse = await fetch(
-      `${apiUrl}?ref=${encodeURIComponent(GITHUB_BRANCH)}`,
-      {
-        method: "GET",
-        headers,
-        cache: "no-store"
-      }
-    );
-
-    if (currentFileResponse.ok) {
-      const currentFile = await currentFileResponse.json();
-
-      sha = currentFile.sha;
-      existingText = base64ToText(currentFile.content || "");
-    } else if (currentFileResponse.status !== 404) {
-      const errorText = await currentFileResponse.text();
-
-      throw new Error(
-        `Не удалось прочитать data.txt: ` +
-        `HTTP ${currentFileResponse.status}. ${errorText}`
-      );
-    }
-
-    // Одна новая запись — одна строка в data.txt.
-    const newLine = JSON.stringify({
-      id: entry.id,
-      value: entry.value,
-      timestamp: entry.ts,
-      moscowDate: entry.day,
-      moscowTime: moscowTime(entry.ts),
-      enteredManually: entry.manual,
-      exportedAt: new Date().toISOString()
-    });
-
-    // Убираем только пустое окончание старого файла,
-    // а все предыдущие записи сохраняем.
-    const updatedText = existingText.trimEnd()
-      ? `${existingText.trimEnd()}\n${newLine}\n`
-      : `${newLine}\n`;
-
-    const requestBody = {
-      message: `Append entry ${entry.id}`,
-      content: bytesToBase64(updatedText),
-      branch: GITHUB_BRANCH
-    };
-
-    // sha обязателен при обновлении уже существующего файла.
-    if (sha) {
-      requestBody.sha = sha;
-    }
-
-    const updateResponse = await fetch(apiUrl, {
-      method: "PUT",
-      headers: {
-        ...headers,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify(requestBody)
-    });
-
-    if (!updateResponse.ok) {
-      const errorText = await updateResponse.text();
-
-      throw new Error(
-        `Не удалось обновить data.txt: ` +
-        `HTTP ${updateResponse.status}. ${errorText}`
-      );
-    }
-
-    syncStatus.textContent =
-      "Сохранено локально и добавлено в data.txt: " +
-      new Intl.DateTimeFormat("ru-RU", {
+    function moscowTime(timestamp) {
+      return new Intl.DateTimeFormat("ru-RU", {
         timeZone: "Europe/Moscow",
         hour: "2-digit",
         minute: "2-digit"
-      }).format(Date.now());
-  } catch (error) {
-    console.error(error);
+      }).format(timestamp);
+    }
 
-    syncStatus.textContent =
-      "Значение сохранено локально, но не отправлено в GitHub: " +
-      error.message;
-  }
-}
+    function formatNumber(value) {
+      return new Intl.NumberFormat("ru-RU", {
+        maximumFractionDigits: 6
+      }).format(value);
+    }
 
-      const snapshot = {
-        exportedAt: new Date().toISOString(),
-        timezone: "Europe/Moscow",
-        retentionDays: RETENTION_DAYS,
-        entries: entries
-      };
+    function parseNumber(rawValue) {
+      const normalized = rawValue
+        .trim()
+        .replace(/\s/g, "")
+        .replace(",", ".");
 
-      const body = {
-        message: `Update data ${new Date().toISOString()}`,
-        content: bytesToBase64(JSON.stringify(snapshot, null, 2)),
-        branch: GITHUB_BRANCH
-      };
+      const value = Number(normalized);
 
-      if (sha) {
-        body.sha = sha;
+      return normalized !== "" && Number.isFinite(value)
+        ? value
+        : null;
+    }
+
+    function makeId() {
+      if (window.crypto?.randomUUID) {
+        return window.crypto.randomUUID();
       }
 
-      const updateResponse = await fetch(apiUrl, {
-        method: "PUT",
-        headers: {
-          ...headers,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify(body)
-      });
+      return `${Date.now()}-${Math.random()
+        .toString(16)
+        .slice(2)}`;
+    }
 
-      if (!updateResponse.ok) {
-        const errorText = await updateResponse.text();
-        throw new Error(
-          `Запись data.txt: HTTP ${updateResponse.status}. ${errorText}`
+    function dayToUtcDate(day) {
+      return new Date(`${day}T00:00:00Z`);
+    }
+
+    function formatDay(day) {
+      return new Intl.DateTimeFormat("ru-RU", {
+        timeZone: "UTC",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric"
+      }).format(dayToUtcDate(day));
+    }
+
+    function formatShortDay(day) {
+      return new Intl.DateTimeFormat("ru-RU", {
+        timeZone: "UTC",
+        day: "2-digit",
+        month: "2-digit"
+      }).format(dayToUtcDate(day));
+    }
+
+    function pruneOldEntries() {
+      const cutoff = moscowDay(
+        Date.now() - RETENTION_DAYS * DAY_MS
+      );
+
+      entries = entries.filter(
+        entry => entry.day >= cutoff
+      );
+    }
+
+    function sumByDay() {
+      const result = {};
+
+      for (const entry of entries) {
+        if (!result[entry.day]) {
+          result[entry.day] = {
+            sum: 0,
+            count: 0
+          };
+        }
+
+        result[entry.day].sum += entry.value;
+        result[entry.day].count += 1;
+      }
+
+      return result;
+    }
+
+    function renderToday() {
+      const today = moscowDay(Date.now());
+
+      const todayEntries = entries
+        .filter(entry => entry.day === today)
+        .sort((a, b) => a.ts - b.ts);
+
+      const sum = todayEntries.reduce(
+        (total, entry) => total + entry.value,
+        0
+      );
+
+      todaySumElement.textContent = formatNumber(sum);
+
+      if (todayEntries.length === 0) {
+        todayList.innerHTML =
+          '<div class="empty">Сегодня записей пока нет.</div>';
+
+        return;
+      }
+
+      todayList.innerHTML = todayEntries.map(entry => `
+        <div class="entry">
+          <span class="entry-value">
+            ${formatNumber(entry.value)}
+          </span>
+
+          <span class="entry-time">
+            ${entry.manual ? "вручную" : moscowTime(entry.ts)}
+          </span>
+        </div>
+      `).join("");
+    }
+
+    function getWeeks(daily) {
+      const weeks = {};
+
+      for (const [day, data] of Object.entries(daily)) {
+        const monday = dayToUtcDate(day);
+        const weekday = monday.getUTCDay();
+        const daysFromMonday = (weekday + 6) % 7;
+
+        monday.setUTCDate(
+          monday.getUTCDate() - daysFromMonday
+        );
+
+        const key = monday.toISOString().slice(0, 10);
+
+        const sunday = new Date(monday);
+        sunday.setUTCDate(sunday.getUTCDate() + 6);
+
+        if (!weeks[key]) {
+          weeks[key] = {
+            sum: 0,
+            count: 0,
+            label:
+              `${formatShortDay(key)} — ` +
+              `${formatShortDay(
+                sunday.toISOString().slice(0, 10)
+              )}`
+          };
+        }
+
+        weeks[key].sum += data.sum;
+        weeks[key].count += data.count;
+      }
+
+      return weeks;
+    }
+
+    function getMonths(daily) {
+      const months = {};
+
+      for (const [day, data] of Object.entries(daily)) {
+        const key = day.slice(0, 7);
+
+        if (!months[key]) {
+          const date = new Date(
+            `${key}-01T00:00:00Z`
+          );
+
+          months[key] = {
+            sum: 0,
+            count: 0,
+            label: new Intl.DateTimeFormat("ru-RU", {
+              timeZone: "UTC",
+              month: "long",
+              year: "numeric"
+            }).format(date)
+          };
+        }
+
+        months[key].sum += data.sum;
+        months[key].count += data.count;
+      }
+
+      return months;
+    }
+
+    function renderHistory() {
+      const daily = sumByDay();
+      let groups;
+
+      if (currentHistoryView === "weeks") {
+        groups = getWeeks(daily);
+      } else if (currentHistoryView === "months") {
+        groups = getMonths(daily);
+      } else {
+        groups = Object.fromEntries(
+          Object.entries(daily).map(([day, data]) => [
+            day,
+            {
+              ...data,
+              label: formatDay(day)
+            }
+          ])
         );
       }
 
-      syncStatus.textContent =
-        "Сохранено локально и отправлено в GitHub: " +
-        new Intl.DateTimeFormat("ru-RU", {
-          timeZone: "Europe/Moscow",
-          hour: "2-digit",
-          minute: "2-digit"
-        }).format(Date.now());
-    } catch (error) {
-      console.error(error);
-      syncStatus.textContent =
-        "Локально сохранено, но GitHub недоступен: " + error.message;
+      const keys = Object.keys(groups)
+        .sort()
+        .reverse();
+
+      if (keys.length === 0) {
+        historyList.innerHTML =
+          '<div class="empty">История пока пуста.</div>';
+
+        return;
+      }
+
+      historyList.innerHTML = keys.map(key => {
+        const item = groups[key];
+
+        return `
+          <div class="history-row">
+            <div>
+              <div>${item.label}</div>
+
+              <div class="history-label">
+                Записей: ${item.count}
+              </div>
+            </div>
+
+            <div class="history-sum">
+              ${formatNumber(item.sum)}
+            </div>
+          </div>
+        `;
+      }).join("");
     }
-  }
 
-  async function addEntry(value, day, manual = false) {
-    const timestamp = manual
-      ? Date.parse(`${day}T12:00:00+03:00`)
-      : Date.now();
+    function render() {
+      renderToday();
+      renderHistory();
+    }
 
-    entries.push({
-      id: makeId(),
+    function bytesToBase64(text) {
+      const bytes = new TextEncoder().encode(text);
+      let binary = "";
+
+      for (const byte of bytes) {
+        binary += String.fromCharCode(byte);
+      }
+
+      return btoa(binary);
+    }
+
+    function base64ToText(base64) {
+      const binary = atob(base64.replace(/\n/g, ""));
+
+      const bytes = Uint8Array.from(
+        binary,
+        character => character.charCodeAt(0)
+      );
+
+      return new TextDecoder().decode(bytes);
+    }
+
+    function githubConfigured() {
+      return (
+        GITHUB_OWNER &&
+        GITHUB_REPO &&
+        GITHUB_BRANCH &&
+        GITHUB_FILE &&
+        GITHUB_TOKEN &&
+        !GITHUB_OWNER.startsWith("ВАШ_") &&
+        !GITHUB_REPO.startsWith("ВАШ_") &&
+        !GITHUB_TOKEN.startsWith("ВАШ_")
+      );
+    }
+
+    async function syncToGithub(entry) {
+      if (!githubConfigured()) {
+        syncStatus.textContent =
+          "Сохранено локально. Для записи data.txt " +
+          "заполните настройки GitHub.";
+
+        return;
+      }
+
+      syncStatus.textContent =
+        "Добавление записи в GitHub…";
+
+      const apiUrl =
+        `https://api.github.com/repos/` +
+        `${encodeURIComponent(GITHUB_OWNER)}/` +
+        `${encodeURIComponent(GITHUB_REPO)}/contents/` +
+        `${encodeURIComponent(GITHUB_FILE)}`;
+
+      const headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": `Bearer ${GITHUB_TOKEN}`,
+        "X-GitHub-Api-Version": "2022-11-28"
+      };
+
+      try {
+        let sha;
+        let existingText = "";
+
+        // Получаем текущий data.txt и его sha.
+        const currentFileResponse = await fetch(
+          `${apiUrl}?ref=${encodeURIComponent(
+            GITHUB_BRANCH
+          )}`,
+          {
+            method: "GET",
+            headers,
+            cache: "no-store"
+          }
+        );
+
+        if (currentFileResponse.ok) {
+          const currentFile =
+            await currentFileResponse.json();
+
+          sha = currentFile.sha;
+
+          existingText = base64ToText(
+            currentFile.content || ""
+          );
+        } else if (
+          currentFileResponse.status !== 404
+        ) {
+          const errorText =
+            await currentFileResponse.text();
+
+          throw new Error(
+            "Не удалось прочитать data.txt: " +
+            `HTTP ${currentFileResponse.status}. ` +
+            errorText
+          );
+        }
+
+        // Одна новая запись — одна JSON-строка.
+        const newLine = JSON.stringify({
+          id: entry.id,
+          value: entry.value,
+          timestamp: entry.ts,
+          moscowDate: entry.day,
+          moscowTime: moscowTime(entry.ts),
+          enteredManually: entry.manual,
+          exportedAt: new Date().toISOString()
+        });
+
+        // Сохраняем старое содержимое и добавляем новую строку.
+        const oldText = existingText.trimEnd();
+
+        const updatedText = oldText
+          ? `${oldText}\n${newLine}\n`
+          : `${newLine}\n`;
+
+        const requestBody = {
+          message: `Append entry ${entry.id}`,
+          content: bytesToBase64(updatedText),
+          branch: GITHUB_BRANCH
+        };
+        // sha необходим при обновлении существующего файла.
+        if (sha) {
+          requestBody.sha = sha;
+        }
+
+        const updateResponse = await fetch(apiUrl, {
+          method: "PUT",
+          headers: {
+            ...headers,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(requestBody)
+        });
+
+        if (!updateResponse.ok) {
+          const errorText =
+            await updateResponse.text();
+
+          throw new Error(
+            "Не удалось обновить data.txt: " +
+            `HTTP ${updateResponse.status}. ` +
+            errorText
+          );
+        }
+
+        syncStatus.textContent =
+          "Сохранено локально и добавлено в data.txt: " +
+          new Intl.DateTimeFormat("ru-RU", {
+            timeZone: "Europe/Moscow",
+            hour: "2-digit",
+            minute: "2-digit"
+          }).format(Date.now());
+      } catch (error) {
+        console.error(error);
+
+        syncStatus.textContent =
+          "Значение сохранено локально, " +
+          "но не отправлено в GitHub: " +
+          error.message;
+      }
+    }
+
+    async function addEntry(
       value,
-      ts: timestamp,
       day,
-      manual
-    });
+      manual = false
+    ) {
+      const timestamp = manual
+        ? Date.parse(`${day}T12:00:00+03:00`)
+        : Date.now();
+
+      const newEntry = {
+        id: makeId(),
+        value,
+        ts: timestamp,
+        day,
+        manual
+      };
+
+      entries.push(newEntry);
+
+      pruneOldEntries();
+      saveEntries();
+      render();
+
+      // В GitHub отправляется только новая запись.
+      // Существующее содержимое data.txt сохраняется.
+      await syncToGithub(newEntry);
+    }
+
+    addForm.addEventListener(
+      "submit",
+      async event => {
+        event.preventDefault();
+
+        const value = parseNumber(valueInput.value);
+
+        if (value === null) {
+          syncStatus.textContent =
+            "Введите корректное число.";
+
+          valueInput.focus();
+          return;
+        }
+
+        submitButton.disabled = true;
+
+        try {
+          await addEntry(
+            value,
+            moscowDay(Date.now())
+          );
+
+          valueInput.value = "";
+          valueInput.focus();
+        } finally {
+          submitButton.disabled = false;
+        }
+      }
+    );
+
+    manualForm.addEventListener(
+      "submit",
+      async event => {
+        event.preventDefault();
+
+        const value = parseNumber(manualValue.value);
+        const day = manualDate.value;
+
+        if (value === null) {
+          syncStatus.textContent =
+            "Введите корректное число для прошедшей даты.";
+
+          return;
+        }
+
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+          syncStatus.textContent =
+            "Выберите корректную дату.";
+
+          return;
+        }
+
+        manualSubmitButton.disabled = true;
+
+        try {
+          await addEntry(value, day, true);
+
+          manualValue.value = "";
+          manualDate.value = "";
+
+          syncStatus.textContent +=
+            ` Добавлено за ${formatDay(day)}.`;
+        } finally {
+          manualSubmitButton.disabled = false;
+        }
+      }
+    );
+
+    document
+      .querySelectorAll("[data-view]")
+      .forEach(button => {
+        button.addEventListener("click", () => {
+          currentHistoryView = button.dataset.view;
+
+          document
+            .querySelectorAll("[data-view]")
+            .forEach(item => {
+              item.classList.toggle(
+                "active",
+                item === button
+              );
+            });
+
+          renderHistory();
+        });
+      });
+
+    manualDate.max = moscowDay(Date.now());
 
     pruneOldEntries();
     saveEntries();
     render();
-    await syncToGithub();
-  }
-
-  addForm.addEventListener("submit", async event => {
-    event.preventDefault();
-
-    const value = parseNumber(valueInput.value);
-
-    if (value === null) {
-      valueInput.focus();
-      return;
-    }
-
-    submitButton.disabled = true;
-
-    try {
-      await addEntry(value, moscowDay(Date.now()));
-      valueInput.value = "";
-      valueInput.focus();
-    } finally {
-      submitButton.disabled = false;
-    }
-  });
-
-  manualForm.addEventListener("submit", async event => {
-    event.preventDefault();
-
-    const value = parseNumber(manualValue.value);
-    const day = manualDate.value;
-
-    if (value === null || !/^\d{4}-\d{2}-\d{2}$/.test(day)) {
-      return;
-    }
-
-    await addEntry(value, day, true);
-
-    manualValue.value = "";
-    manualDate.value = "";
-    syncStatus.textContent += ` Добавлено за ${formatDay(day)}.`;
-  });
-
-  document.querySelectorAll("[data-view]").forEach(button => {
-    button.addEventListener("click", () => {
-      currentHistoryView = button.dataset.view;
-
-      document.querySelectorAll("[data-view]").forEach(item => {
-        item.classList.toggle("active", item === button);
-      });
-
-      renderHistory();
-    });
-  });
-
-  manualDate.max = moscowDay(Date.now());
-
-  pruneOldEntries();
-  saveEntries();
-  render();
-</script>
+  </script>
 </body>
 </html>
