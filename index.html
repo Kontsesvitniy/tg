@@ -1,0 +1,961 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"
+  >
+
+  <title>Дневной учёт</title>
+
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <style>
+    :root {
+      color-scheme: light dark;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--tg-theme-bg-color, #ffffff);
+      color: var(--tg-theme-text-color, #17212b);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
+        Roboto, Arial, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    button {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 520px;
+      min-height: 100vh;
+      margin: 0 auto;
+      padding:
+        calc(16px + env(safe-area-inset-top))
+        14px
+        calc(24px + env(safe-area-inset-bottom));
+    }
+
+    h1 {
+      margin: 0 0 16px;
+      font-size: 24px;
+      line-height: 1.2;
+    }
+
+    h2 {
+      margin: 24px 0 12px;
+      font-size: 20px;
+    }
+
+    .card {
+      padding: 16px;
+      border-radius: 16px;
+      background: var(--tg-theme-secondary-bg-color, #f1f3f5);
+    }
+
+    .form-card {
+      margin-bottom: 12px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    input {
+      width: 100%;
+      min-width: 0;
+      height: 48px;
+      padding: 0 13px;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      outline: none;
+      background: var(--tg-theme-bg-color, #ffffff);
+      color: var(--tg-theme-text-color, #17212b);
+      font-size: 18px;
+    }
+
+    input:focus {
+      border-color: var(--tg-theme-button-color, #3390ec);
+    }
+
+    input::placeholder {
+      color: var(--tg-theme-hint-color, #8a8f94);
+      opacity: 0.8;
+    }
+
+    .primary-button {
+      flex-shrink: 0;
+      min-width: 108px;
+      height: 48px;
+      padding: 0 14px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--tg-theme-button-color, #3390ec);
+      color: var(--tg-theme-button-text-color, #ffffff);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .primary-button:active {
+      opacity: 0.75;
+    }
+
+    .error {
+      min-height: 17px;
+      margin: 8px 0 0;
+      color: #e53935;
+      font-size: 13px;
+      line-height: 1.3;
+    }
+
+    .muted {
+      color: var(--tg-theme-hint-color, #707579);
+      font-size: 13px;
+    }
+
+    .today-caption {
+      margin: 0 0 8px;
+    }
+
+    .today-total {
+      margin: 0;
+      font-size: 36px;
+      font-weight: 700;
+      line-height: 1.15;
+    }
+
+    .today-count {
+      margin: 7px 0 0;
+    }
+
+    .entries-title {
+      margin: 18px 0 8px;
+      font-size: 15px;
+    }
+
+    .entries-list {
+      display: grid;
+      gap: 2px;
+    }
+
+    .entry {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(127, 127, 127, 0.16);
+    }
+
+    .entry:last-child {
+      border-bottom: 0;
+    }
+
+    .entry-value {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    .entry-time {
+      flex-shrink: 0;
+      color: var(--tg-theme-hint-color, #707579);
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .empty-inline {
+      margin: 12px 0 0;
+      color: var(--tg-theme-hint-color, #707579);
+      font-size: 14px;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      margin-bottom: 12px;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--tg-theme-secondary-bg-color, #f1f3f5);
+    }
+
+    .tab {
+      min-width: 0;
+      padding: 9px 4px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--tg-theme-hint-color, #707579);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tab.active {
+      background: var(--tg-theme-bg-color, #ffffff);
+      color: var(--tg-theme-text-color, #17212b);
+    }
+
+    .history-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .history-card {
+      overflow: hidden;
+      border-radius: 14px;
+      background: var(--tg-theme-secondary-bg-color, #f1f3f5);
+    }
+
+    .history-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+      padding: 14px 15px;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .history-heading {
+      min-width: 0;
+    }
+
+    .history-title {
+      display: block;
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+
+    .history-subtitle {
+      display: block;
+      margin-top: 4px;
+      color: var(--tg-theme-hint-color, #707579);
+      font-size: 12px;
+    }
+
+    .history-total {
+      flex-shrink: 0;
+      font-size: 18px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .history-content {
+      padding: 0 15px 10px;
+    }
+
+    .history-day {
+      padding: 11px 0;
+      border-top: 1px solid rgba(127, 127, 127, 0.17);
+    }
+
+    .history-day-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .history-day-date {
+      font-size: 14px;
+    }
+
+    .history-day-total {
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .history-day-count {
+      margin-top: 4px;
+      color: var(--tg-theme-hint-color, #707579);
+      font-size: 12px;
+    }
+
+    .history-day-entries {
+      margin-top: 7px;
+    }
+
+    .history-day-entries .entry {
+      padding: 6px 0;
+    }
+
+    .history-day-entries .entry-value {
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .history-day-entries .entry-time {
+      font-size: 12px;
+    }
+
+    .empty {
+      padding: 24px 14px;
+      border-radius: 14px;
+      background: var(--tg-theme-secondary-bg-color, #f1f3f5);
+      color: var(--tg-theme-hint-color, #707579);
+      font-size: 14px;
+      text-align: center;
+    }
+
+    @media (max-width: 360px) {
+      .app {
+        padding-right: 10px;
+        padding-left: 10px;
+      }
+
+      .input-row {
+        flex-direction: column;
+      }
+
+      .primary-button {
+        width: 100%;
+      }
+
+      .today-total {
+        font-size: 32px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="app">
+    <h1>Дневной учёт</h1>
+
+    <section class="card form-card">
+      <label for="valueInput">Введите число</label>
+
+      <div class="input-row">
+        <input
+          id="valueInput"
+          type="text"
+          inputmode="decimal"
+          autocomplete="off"
+          placeholder="Например, 120 или 85,5"
+          aria-describedby="errorMessage"
+        >
+
+        <button id="addButton" class="primary-button" type="button">
+          Отправить
+        </button>
+      </div>
+
+      <p id="errorMessage" class="error" role="alert"></p>
+    </section>
+
+    <section class="card">
+      <p id="todayDate" class="today-caption muted"></p>
+      <p id="todayTotal" class="today-total">0</p>
+      <p id="todayCount" class="today-count muted">Записей: 0</p>
+
+      <h2 class="entries-title">Значения за сегодня</h2>
+      <div id="todayEntries" class="entries-list"></div>
+    </section>
+
+    <h2>История за три месяца</h2>
+
+    <div class="tabs" role="tablist" aria-label="Период истории">
+      <button
+        class="tab active"
+        type="button"
+        data-period="days"
+        role="tab"
+        aria-selected="true"
+      >Дни</button>
+
+      <button
+        class="tab"
+        type="button"
+        data-period="weeks"
+        role="tab"
+        aria-selected="false"
+      >Недели</button>
+
+      <button
+        class="tab"
+        type="button"
+        data-period="months"
+        role="tab"
+        aria-selected="false"
+      >Месяцы</button>
+    </div>
+
+    <div id="history" class="history-list"></div>
+  </main>
+
+  <script>
+    "use strict";
+
+    const TIME_ZONE = "Europe/Moscow";
+    const STORAGE_KEY = "moscow-daily-number-tracker-v1";
+    const MAX_VALUE = 1_000_000_000;
+
+    const tg = window.Telegram?.WebApp;
+
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      tg.disableVerticalSwipes?.();
+    }
+
+    const valueInput = document.getElementById("valueInput");
+    const addButton = document.getElementById("addButton");
+    const errorMessage = document.getElementById("errorMessage");
+    const todayDateElement = document.getElementById("todayDate");
+    const todayTotalElement = document.getElementById("todayTotal");
+    const todayCountElement = document.getElementById("todayCount");
+    const todayEntriesElement = document.getElementById("todayEntries");
+    const historyElement = document.getElementById("history");
+    const tabs = [...document.querySelectorAll(".tab")];
+
+    const numberFormatter = new Intl.NumberFormat("ru-RU", {
+      maximumFractionDigits: 3
+    });
+
+    let entries = loadEntries();
+    let activePeriod = "days";
+    let renderedDay = getMoscowDateKey();
+
+    removeExpiredEntries();
+    render();
+
+    addButton.addEventListener("click", addEntry);
+
+    valueInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        addEntry();
+      }
+    });
+
+    valueInput.addEventListener("input", () => {
+      errorMessage.textContent = "";
+    });
+
+    tabs.forEach((tab) => {
+      tab.addEventListener("click", () => {
+        activePeriod = tab.dataset.period;
+
+        tabs.forEach((item) => {
+          const isActive = item === tab;
+          item.classList.toggle("active", isActive);
+          item.setAttribute("aria-selected", String(isActive));
+        });
+
+        renderHistory();
+      });
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        removeExpiredEntries();
+        render();
+      }
+    });
+
+    // Если Mini App остаётся открытым после московской полуночи,
+    // интерфейс автоматически переходит на новые сутки.
+    setInterval(() => {
+      const currentDay = getMoscowDateKey();
+
+      if (currentDay !== renderedDay) {
+        removeExpiredEntries();
+        render();
+      }
+    }, 60_000);
+
+    function addEntry() {
+      const normalized = valueInput.value.trim().replace(",", ".");
+
+      if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized)) {
+        showError("Введите положительное число, например 120 или 85,5.");
+        return;
+      }
+
+      const value = Number(normalized);
+
+      if (!Number.isFinite(value) || value <= 0) {
+        showError("Значение должно быть больше нуля.");
+        return;
+      }
+
+      if (value > MAX_VALUE) {
+        showError("Значение слишком большое.");
+        return;
+      }
+
+      const now = new Date();
+
+      const entry = {
+        id: createId(),
+        createdAt: now.toISOString(),
+        date: getMoscowDateKey(now),
+        value: roundValue(value)
+      };
+
+      entries.push(entry);
+
+      if (!saveEntries()) {
+        entries.pop();
+        showError("Не удалось сохранить запись.");
+        return;
+      }
+
+      valueInput.value = "";
+      errorMessage.textContent = "";
+      tg?.HapticFeedback?.notificationOccurred("success");
+
+      render();
+      valueInput.focus();
+    }
+
+    function render() {
+      renderedDay = getMoscowDateKey();
+      renderToday();
+      renderHistory();
+    }
+
+    function renderToday() {
+      const todayEntries = getDayGroups()
+        .get(renderedDay)
+        ?.slice()
+        .sort(sortByCreatedAt) || [];
+
+      todayDateElement.textContent =
+        `Сегодня, ${formatDay(renderedDay, {
+          day: "numeric",
+          month: "long"
+        })} · Москва`;
+
+      todayTotalElement.textContent =
+        formatNumber(calculateSum(todayEntries));
+
+      todayCountElement.textContent =
+        `Записей: ${todayEntries.length}`;
+
+      todayEntriesElement.replaceChildren();
+
+      if (todayEntries.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "empty-inline";
+        empty.textContent = "Сегодня значений ещё нет.";
+        todayEntriesElement.append(empty);
+        return;
+      }
+
+      for (const entry of todayEntries) {
+        todayEntriesElement.append(createEntryRow(entry));
+      }
+    }
+
+    function renderHistory() {
+      historyElement.replaceChildren();
+
+      const dayGroups = getDayGroups();
+
+      if (dayGroups.size === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = "История появится после первой записи.";
+        historyElement.append(empty);
+        return;
+      }
+
+      if (activePeriod === "days") {
+        const days = [...dayGroups.keys()].sort().reverse();
+
+        for (const day of days) {
+          const dayEntries = dayGroups.get(day);
+          const card = createExpandableCard({
+            title: getRelativeDayTitle(day),
+            subtitle: `Записей: ${dayEntries.length}`,
+            total: calculateSum(dayEntries),
+            content: createDayDetails([[day, dayEntries]], true),
+            expanded: day === renderedDay
+          });
+
+          historyElement.append(card);
+        }
+
+        return;
+      }
+
+      const periodGroups = groupByPeriod(
+        dayGroups,
+        activePeriod === "weeks" ? getWeekStart : getMonthKey
+      );
+
+      const periods = [...periodGroups.keys()].sort().reverse();
+
+      for (const period of periods) {
+        const periodDays = periodGroups.get(period);
+        const periodEntries = periodDays.flatMap(([, dayEntries]) => dayEntries);
+
+        const title = activePeriod === "weeks"
+          ? formatWeekTitle(period)
+          : formatMonthTitle(period);
+
+        const card = createExpandableCard({
+          title,
+          subtitle: `Дней с записями: ${periodDays.length}`,
+          total: calculateSum(periodEntries),
+          content: createDayDetails(periodDays, false),
+          expanded: false
+        });
+
+        historyElement.append(card);
+      }
+    }
+
+    function createExpandableCard({
+      title,
+      subtitle,
+      total,
+      content,
+      expanded
+    }) {
+      const card = document.createElement("section");
+      card.className = "history-card";
+
+      const header = document.createElement("button");
+      header.className = "history-header";
+      header.type = "button";
+      header.setAttribute("aria-expanded", String(expanded));
+
+      const heading = document.createElement("span");
+      heading.className = "history-heading";
+
+      const titleElement = document.createElement("span");
+      titleElement.className = "history-title";
+      titleElement.textContent = title;
+
+      const subtitleElement = document.createElement("span");
+      subtitleElement.className = "history-subtitle";
+      subtitleElement.textContent = subtitle;
+
+      heading.append(titleElement, subtitleElement);
+
+      const totalElement = document.createElement("strong");
+      totalElement.className = "history-total";
+      totalElement.textContent = formatNumber(total);
+
+      header.append(heading, totalElement);
+      content.hidden = !expanded;
+
+      header.addEventListener("click", () => {
+        content.hidden = !content.hidden;
+        header.setAttribute("aria-expanded", String(!content.hidden));
+      });
+
+      card.append(header, content);
+      return card;
+    }
+
+    function createDayDetails(dayGroups, showEntries) {
+      const container = document.createElement("div");
+      container.className = "history-content";
+
+      for (const [day, dayEntries] of dayGroups) {
+        const dayBlock = document.createElement("div");
+        dayBlock.className = "history-day";
+
+        const row = document.createElement("div");
+        row.className = "history-day-row";
+
+        const left = document.createElement("div");
+
+        const date = document.createElement("div");
+        date.className = "history-day-date";
+        date.textContent = formatDay(day, {
+          weekday: "short",
+          day: "numeric",
+          month: "long"
+        });
+        const count = document.createElement("div");
+        count.className = "history-day-count";
+        count.textContent = `Записей: ${dayEntries.length}`;
+
+        left.append(date, count);
+
+        const total = document.createElement("strong");
+        total.className = "history-day-total";
+        total.textContent = formatNumber(calculateSum(dayEntries));
+
+        row.append(left, total);
+        dayBlock.append(row);
+
+        if (showEntries) {
+          const entriesContainer = document.createElement("div");
+          entriesContainer.className = "history-day-entries";
+
+          dayEntries
+            .slice()
+            .sort(sortByCreatedAt)
+            .forEach((entry) => {
+              entriesContainer.append(createEntryRow(entry));
+            });
+
+          dayBlock.append(entriesContainer);
+        }
+
+        container.append(dayBlock);
+      }
+
+      return container;
+    }
+
+    function createEntryRow(entry) {
+      const row = document.createElement("div");
+      row.className = "entry";
+
+      const value = document.createElement("span");
+      value.className = "entry-value";
+      value.textContent = formatNumber(entry.value);
+
+      const time = document.createElement("time");
+      time.className = "entry-time";
+      time.dateTime = entry.createdAt;
+      time.textContent = formatMoscowTime(entry.createdAt);
+
+      row.append(value, time);
+      return row;
+    }
+
+    function getDayGroups() {
+      const groups = new Map();
+
+      for (const entry of entries) {
+        if (!groups.has(entry.date)) {
+          groups.set(entry.date, []);
+        }
+
+        groups.get(entry.date).push(entry);
+      }
+
+      return groups;
+    }
+
+    function groupByPeriod(dayGroups, getPeriodKey) {
+      const groups = new Map();
+      const sortedDays = [...dayGroups.keys()].sort().reverse();
+
+      for (const day of sortedDays) {
+        const period = getPeriodKey(day);
+
+        if (!groups.has(period)) {
+          groups.set(period, []);
+        }
+
+        groups.get(period).push([day, dayGroups.get(day)]);
+      }
+
+      return groups;
+    }
+
+    function getMoscowDateKey(date = new Date()) {
+      const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone: TIME_ZONE,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }).formatToParts(date);
+
+      const values = {};
+
+      for (const part of parts) {
+        if (part.type !== "literal") {
+          values[part.type] = part.value;
+        }
+      }
+
+      return `${values.year}-${values.month}-${values.day}`;
+    }
+
+    function getCutoffDateKey() {
+      const date = dayKeyToDate(getMoscowDateKey());
+      date.setUTCMonth(date.getUTCMonth() - 3);
+      return date.toISOString().slice(0, 10);
+    }
+
+    function removeExpiredEntries() {
+      const cutoff = getCutoffDateKey();
+      const filtered = entries.filter((entry) => entry.date >= cutoff);
+
+      if (filtered.length !== entries.length) {
+        entries = filtered;
+        saveEntries();
+      }
+    }
+
+    function dayKeyToDate(dayKey) {
+      return new Date(`${dayKey}T12:00:00Z`);
+    }
+
+    function dateToDayKey(date) {
+      return date.toISOString().slice(0, 10);
+    }
+
+    function getWeekStart(dayKey) {
+      const date = dayKeyToDate(dayKey);
+      const daysFromMonday = (date.getUTCDay() + 6) % 7;
+      date.setUTCDate(date.getUTCDate() - daysFromMonday);
+      return dateToDayKey(date);
+    }
+
+    function getMonthKey(dayKey) {
+      return dayKey.slice(0, 7);
+    }
+
+    function formatWeekTitle(weekStart) {
+      const endDate = dayKeyToDate(weekStart);
+      endDate.setUTCDate(endDate.getUTCDate() + 6);
+
+      return (
+        `${formatDay(weekStart, { day: "numeric", month: "short" })} — ` +
+        `${formatDay(dateToDayKey(endDate), {
+          day: "numeric",
+          month: "short",
+          year: "numeric"
+        })}`
+      );
+    }
+
+    function formatMonthTitle(monthKey) {
+      const date = new Date(`${monthKey}-01T12:00:00Z`);
+      const title = new Intl.DateTimeFormat("ru-RU", {
+        month: "long",
+        year: "numeric"
+      }).format(date);
+
+      return title.charAt(0).toUpperCase() + title.slice(1);
+    }
+
+    function formatDay(dayKey, options) {
+      return new Intl.DateTimeFormat("ru-RU", options)
+        .format(dayKeyToDate(dayKey));
+    }
+
+    function getRelativeDayTitle(dayKey) {
+      const date = formatDay(dayKey, {
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      });
+
+      if (dayKey === getMoscowDateKey()) {
+        return `Сегодня · ${date}`;
+      }
+
+      const yesterday = dayKeyToDate(getMoscowDateKey());
+      yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+
+      if (dayKey === dateToDayKey(yesterday)) {
+        return `Вчера · ${date}`;
+      }
+
+      return date;
+    }
+
+    function formatMoscowTime(timestamp) {
+      return new Intl.DateTimeFormat("ru-RU", {
+        timeZone: TIME_ZONE,
+        hour: "2-digit",
+        minute: "2-digit"
+      }).format(new Date(timestamp));
+    }
+
+    function calculateSum(dayEntries) {
+      return roundValue(
+        dayEntries.reduce((sum, entry) => sum + entry.value, 0)
+      );
+    }
+
+    function formatNumber(value) {
+      return numberFormatter.format(roundValue(value));
+    }
+
+    function roundValue(value) {
+      return Math.round((value + Number.EPSILON) * 1000) / 1000;
+    }
+
+    function sortByCreatedAt(a, b) {
+      return new Date(a.createdAt) - new Date(b.createdAt);
+    }
+
+    function createId() {
+      if (window.crypto?.randomUUID) {
+        return window.crypto.randomUUID();
+      }
+
+      return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    }
+
+    function loadEntries() {
+      try {
+        const data = JSON.parse(
+          localStorage.getItem(STORAGE_KEY) || "[]"
+        );
+
+        if (!Array.isArray(data)) {
+          return [];
+        }
+
+        return data.filter((entry) => {
+          return (
+            entry &&
+            typeof entry.id === "string" &&
+            /^\d{4}-\d{2}-\d{2}$/.test(entry.date) &&
+            Number.isFinite(Date.parse(entry.createdAt)) &&
+            Number.isFinite(entry.value) &&
+            entry.value > 0
+          );
+        });
+      } catch {
+        return [];
+      }
+    }
+
+    function saveEntries() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function showError(message) {
+      errorMessage.textContent = message;
+      tg?.HapticFeedback?.notificationOccurred("error");
+    }
+  </script>
+</body>
+</html>
